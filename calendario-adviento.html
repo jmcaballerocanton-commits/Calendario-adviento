@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendario de Regalos</title>
+<style>
+  :root {
+    --oro: #f1d27a;
+    --nieve: #f4f7f5;
+    --crema: #fff6dc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+    color: var(--nieve);
+    font-family: Georgia, "Palatino Linotype", "Times New Roman", serif;
+    padding: 64px 16px 56px;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(255,255,255,.55) 0 1px, transparent 1.5px) 0 0 / 140px 140px,
+      radial-gradient(circle at 70% 60%, rgba(255,255,255,.4) 0 1px, transparent 1.5px) 0 0 / 210px 210px,
+      radial-gradient(ellipse at top, #14503d 0%, #0a2a20 55%, #05140f 100%) fixed;
+  }
+
+  /* ---------- Luces de colores ---------- */
+  .luces {
+    position: absolute; top: 0; left: 0; right: 0; height: 40px;
+    display: flex; justify-content: space-around;
+    list-style: none; margin: 0; padding: 0;
+    overflow: hidden; pointer-events: none; z-index: 6;
+  }
+  .luces::before {
+    content: ""; position: absolute; top: 5px; left: 0; right: 0;
+    height: 2px; background: #06140f;
+  }
+  .luces li {
+    position: relative; width: 11px; height: 18px; margin-top: 8px;
+    background: currentColor;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    box-shadow: 0 0 14px 3px currentColor;
+    animation: parpadeo 1.8s ease-in-out infinite alternate;
+  }
+  .luces li::before {
+    content: ""; position: absolute; top: -5px; left: 2px;
+    width: 7px; height: 6px; background: #06140f; border-radius: 2px;
+  }
+  .luces li:nth-child(4n+1) { color: #ff4d5a; }
+  .luces li:nth-child(4n+2) { color: #ffd45e; animation-delay: .45s; }
+  .luces li:nth-child(4n+3) { color: #4de08a; animation-delay: .9s; }
+  .luces li:nth-child(4n+4) { color: #6cb8ff; animation-delay: 1.35s; }
+  @keyframes parpadeo {
+    from { opacity: .45; }
+    to   { opacity: 1; }
+  }
+
+  #nieve { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+
+  /* ---------- Cabecera ---------- */
+  header { text-align: center; max-width: 720px; margin: 0 auto 36px; position: relative; z-index: 2; }
+  h1 {
+    font-size: clamp(2rem, 7vw, 3.6rem);
+    font-weight: normal;
+    font-style: italic;
+    letter-spacing: .02em;
+    margin: 0 0 8px;
+    background: linear-gradient(180deg, #fff3bf 0%, #f1d27a 45%, #c8932e 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,.45));
+  }
+  header p { margin: 0; font-size: 1.1rem; opacity: .92; }
+  #para { margin-top: 4px; font-style: italic; color: #ffb3c7; }
+  #cuenta {
+    display: inline-block; margin-top: 16px; padding: 8px 20px;
+    border: 1px solid rgba(241,210,122,.55); border-radius: 999px;
+    background: rgba(255,255,255,.06);
+    font-style: italic; color: var(--oro);
+  }
+
+  /* ---------- Código secreto ---------- */
+  .codigo { margin-top: 16px; }
+  .codigo button, .codigo input {
+    font: inherit; font-size: .9rem;
+    border-radius: 999px; padding: 7px 16px;
+  }
+  .codigo button {
+    background: rgba(255,255,255,.06); color: var(--nieve);
+    border: 1px solid rgba(241,210,122,.55); cursor: pointer;
+  }
+  .codigo button:hover { background: rgba(241,210,122,.2); }
+  .codigo input {
+    background: rgba(0,0,0,.35); color: var(--nieve);
+    border: 1px solid rgba(241,210,122,.55);
+    width: 150px; text-align: center;
+  }
+  .codigo input::placeholder { color: rgba(244,247,245,.5); }
+  #formCodigo { display: none; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #formCodigo.visible { display: flex; }
+  .codigo button:focus-visible, .codigo input:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
+
+  /* ---------- Colores de los regalos ---------- */
+  .rojo   { --c1: #d1323a; --c2: #8f1a22; --cinta: #f1d27a; --num: #8f1a22; }
+  .rosa   { --c1: #f58ab0; --c2: #c9578a; --cinta: #ffffff; --num: #a8366a; }
+  .blanco { --c1: #f7f7fc; --c2: #9ea1bd; --cinta: #d1323a; --num: #b3202a; }
+  .verde  { --c1: #1f9a55; --c2: #126437; --cinta: #d8353d; --num: #126437; }
+
+  /* ---------- Rejilla de regalos ---------- */
+  .rejilla {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 30px 18px;
+    max-width: 780px;
+    margin: 0 auto;
+    position: relative; z-index: 2;
+  }
+
+  .casilla {
+    position: relative;
+    aspect-ratio: 1 / 1.05;
+    container-type: inline-size;
+  }
+  .casilla.bloqueada { filter: saturate(.5) brightness(.65); }
+
+  /* Cuerpo de la caja */
+  .cuerpo {
+    position: absolute; left: 7cqw; right: 7cqw; top: 43cqw; bottom: 0;
+    border-radius: 0 0 2.5cqw 2.5cqw;
+    background-color: var(--c1);
+    background-image: linear-gradient(90deg, rgba(0,0,0,.22), rgba(255,255,255,.16) 28%, rgba(255,255,255,0) 55%, rgba(0,0,0,.24));
+    box-shadow: 0 1.5cqw 2.5cqw rgba(0,0,0,.5);
+    z-index: 1;
+  }
+  .cuerpo::before {   /* cinta vertical */
+    content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
+    width: 16cqw; transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(0,0,0,.18), rgba(255,255,255,.3) 50%, rgba(0,0,0,.18)), var(--cinta);
+  }
+  .casilla.abierta .cuerpo { cursor: pointer; }
+
+  /* Número */
+  .etiqueta {
+    position: absolute; left: 50%; top: 50%;
+    width: 25cqw; height: 25cqw;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--crema); color: var(--num);
+    display: grid; place-items: center;
+    font-size: max(14px, 13cqw); font-weight: bold;
+    box-shadow: 0 0 0 1cqw var(--c2), 0 1cqw 2cqw rgba(0,0,0,.4);
+    z-index: 2;
+    transition: opacity .4s;
+  }
+  .casilla.abierta .etiqueta { opacity: 0; }
+
+  /* Mini vale que aparece al abrir */
+  .contenido {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) scale(.4);
+    width: 62cqw; padding: 3cqw 2cqw;
+    background: var(--crema); color: var(--num);
+    border-radius: 3cqw; text-align: center; line-height: 1.15;
+    box-shadow: 0 0 3cqw rgba(255,230,150,.95);
+    opacity: 0; z-index: 2;
+    transition: opacity .5s .35s, transform .6s .35s cubic-bezier(.3,1.6,.5,1);
+  }
+  .contenido .emoji { display: block; font-size: max(18px, 17cqw); }
+  .contenido small { display: block; font-size: max(9px, 8cqw); font-weight: bold; }
+  .casilla.abierta .contenido { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  /* Tapa con lazo */
+  .tapa {
+    position: absolute; left: 2cqw; right: 2cqw; top: 30cqw; height: 17cqw;
+    border: 0; padding: 0; font: inherit;
+    border-radius: 2.5cqw;
+    background-color: var(--c1);
+    background-image: linear-gradient(90deg, rgba(0,0,0,.22), rgba(255,255,255,.16) 28%, rgba(255,255,255,0) 55%, rgba(0,0,0,.24));
+    box-shadow: 0 1cqw 1.8cqw rgba(0,0,0,.45), inset 0 -1.2cqw 0 rgba(0,0,0,.16);
+    z-index: 3; cursor: pointer;
+    transform-origin: 20% 100%;
+    transition: transform .8s cubic-bezier(.4,0,.2,1), opacity .7s ease .1s;
+  }
+  .tapa::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
+    width: 16cqw; transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(0,0,0,.18), rgba(255,255,255,.3) 50%, rgba(0,0,0,.18)), var(--cinta);
+  }
+  .casilla.bloqueada .tapa { cursor: not-allowed; }
+  .tapa:hover { transform: translateY(-2.5cqw) rotate(-2deg); }
+  .casilla.bloqueada .tapa:hover { transform: none; }
+  .casilla.abierta .tapa {
+    transform: translate(22cqw, -30cqw) rotate(32deg);
+    opacity: 0; pointer-events: none;
+  }
+
+  /* Lazo */
+  .lazo { position: absolute; left: 50%; bottom: 94%; width: 0; height: 0; z-index: 1; }
+  .lazo i {
+    position: absolute; bottom: -1cqw; width: 24cqw; height: 16cqw;
+    border: 4cqw solid var(--cinta); border-radius: 50%;
+    filter: drop-shadow(0 .6cqw .8cqw rgba(0,0,0,.35));
+  }
+  .lazo i:nth-child(1) { right: 0; transform-origin: 100% 100%; transform: rotate(-22deg); }
+  .lazo i:nth-child(2) { left: 0;  transform-origin: 0 100%;    transform: rotate(22deg); }
+  .lazo b {
+    position: absolute; left: -5cqw; bottom: -2.5cqw; width: 10cqw; height: 8cqw;
+    background: var(--cinta); border-radius: 2.5cqw;
+    box-shadow: inset 0 -1cqw 0 rgba(0,0,0,.2), 0 .6cqw .8cqw rgba(0,0,0,.35);
+  }
+
+  /* Regalo disponible hoy */
+  .casilla.hoy:not(.abierta):not(.bloqueada) .cuerpo,
+  .casilla.hoy:not(.abierta):not(.bloqueada) .tapa { animation: brillo 2.2s ease-in-out infinite; }
+  @keyframes brillo {
+    0%, 100% { filter: drop-shadow(0 0 3px rgba(255,224,138,.4)); }
+    50%      { filter: drop-shadow(0 0 14px rgba(255,224,138,1)); }
+  }
+
+  /* Temblor al pulsar un regalo bloqueado */
+  .casilla.tiembla { animation: temblor .5s; }
+  @keyframes temblor {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px) rotate(-1.5deg); }
+    40% { transform: translateX(6px) rotate(1.5deg); }
+    60% { transform: translateX(-4px) rotate(-1deg); }
+    80% { transform: translateX(4px) rotate(1deg); }
+  }
+
+  /* ---------- Aviso ---------- */
+  #aviso {
+    position: fixed; left: 50%; bottom: 28px;
+    transform: translate(-50%, 30px);
+    max-width: 90vw; padding: 12px 22px;
+    background: var(--crema); color: #3a1a20;
+    border: 2px solid var(--oro); border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    text-align: center; line-height: 1.4;
+    opacity: 0; pointer-events: none; z-index: 30;
+    transition: opacity .3s, transform .3s;
+  }
+  #aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Ventana del vale ---------- */
+  #modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.75);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20;
+  }
+  #modal.visible { display: flex; }
+  .tarjeta {
+    background: var(--crema); color: #3a1a20;
+    max-width: 400px; width: 100%;
+    border-radius: 16px; padding: 14px;
+    border: 5px double var(--c2);
+    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+    text-align: center;
+  }
+  .vale {
+    border: 2px dashed var(--c2); border-radius: 10px;
+    padding: 0 20px 22px;
+  }
+  .vale-cab {
+    margin: 0 -20px 18px; padding: 12px 10px;
+    border-bottom: 2px dashed var(--c2);
+    font-style: italic; color: var(--num); letter-spacing: .04em;
+  }
+  .vale .emoji { font-size: 3.4rem; }
+  .vale h2 { margin: 8px 0 10px; font-weight: normal; font-style: italic; color: var(--num); font-size: 1.5rem; }
+  .vale p { margin: 0 0 16px; line-height: 1.55; font-size: 1.12rem; }
+  .vale-pie { font-size: .9rem; opacity: .75; font-style: italic; }
+  .tarjeta button {
+    margin-top: 14px;
+    font: inherit; background: var(--c2); color: #fff;
+    border: 0; padding: 10px 28px; border-radius: 999px; cursor: pointer;
+  }
+  .tarjeta button:focus-visible, .tapa:focus-visible { outline: 3px solid var(--oro); outline-offset: 4px; }
+
+  .confeti { position: fixed; z-index: 15; pointer-events: none; font-size: 20px; }
+
+  @media (max-width: 560px) {
+    .rejilla { grid-template-columns: repeat(3, 1fr); gap: 24px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tapa, .contenido, .etiqueta, #aviso { transition: none; }
+    .luces li, .casilla.hoy .cuerpo, .casilla.hoy .tapa, .casilla.tiembla { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<ul class="luces" id="luces" aria-hidden="true"></ul>
+<canvas id="nieve" aria-hidden="true"></canvas>
+
+<header>
+  <h1>🎄 Calendario de Regalos 🎄</h1>
+  <p id="rango"></p>
+  <p id="para"></p>
+  <div id="cuenta"></div>
+
+  <div class="codigo">
+    <button id="btnCodigo" type="button">🔑 Introducir código</button>
+    <form id="formCodigo" autocomplete="off">
+      <input id="inputCodigo" type="text" placeholder="Escribe el código" aria-label="Código secreto">
+      <button type="submit">Activar</button>
+    </form>
+  </div>
+</header>
+
+<main class="rejilla" id="rejilla"></main>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+  <div class="tarjeta" id="tarjeta">
+    <div class="vale">
+      <div class="vale-cab">🎟️ Vale nº <span id="modalNum"></span></div>
+      <div class="emoji" id="modalEmoji"></div>
+      <h2 id="modalTitulo"></h2>
+      <p id="modalTexto"></p>
+      <div class="vale-pie" id="modalPie"></div>
+    </div>
+    <button id="modalCerrar" type="button">Cerrar</button>
+  </div>
+</div>
+
+<script>
+  // ============ CONFIGURACIÓN ============
+  // Nombre de quien recibe el calendario (sale en cada vale)
+  var PARA = "Mi amor";
+
+  // Código secreto para abrir todos los regalos cuando quieras
+  var CODIGO = "titi";
+
+  // Primer día del calendario (el 29 de diciembre) y 24 días en total.
+  // Mes: 0 = enero ... 11 = diciembre
+  var ANIO = 2026;
+  var MES_INICIO = 11;   // diciembre
+  var DIA_INICIO = 29;   // 29 dic -> 21 ene
+
+  // Los 24 vales, en orden (el primero es el del 29 de diciembre)
+  var SORPRESAS = [
+    { emoji: "😘", texto: "Feliz cumpleaños amor de mi vida, siempre qiero estar junto a ti, se que no he sido el mejor novio del mundo pero se que puedo mejorar para hacer cositas ya tu sabes y simplemente tener un abrazo eterno, parece que fue ayer cuando te conoci o cuando empezamos como novios, aunque me has hecho algunas veces daño, siempre seras la niña de mis ojos y eres lo mejor que me ha pasado nunca." },
+    { emoji: "🤗", texto: "Vale por un abrazo larguísimo, de los que arreglan el día." },
+    { emoji: "🍇", texto: "Vale por un beso mío, cuando tú quieras y donde quieras." },
+    { emoji: "🥂", texto: "Feliz año mi pequeña princesa, hemos pasado ya casi 2 años juntos, si se pudiera estaria contigo esta ymas vidas." },
+    { emoji: "💆", texto: "Vale por un masaje de 15 minutos (espalda incluida)." },
+    { emoji: "🍳", texto: "Vale por un desayuno en la cama, preparado por mí." },
+    { emoji: "🎬", texto: "Vale por una tarde de peli y manta. Eliges tú la película." },
+    { emoji: "👑", texto: "Vale por una cena especial en la víspera de Reyes, cocino yo." },
+    { emoji: "🎁", texto: "Vale por un desayuno con roscón de Reyes, ¡a ver quién se lleva la sorpresa!" },
+    { emoji: "🍫", texto: "Vale por un chocolate caliente hecho por mí, con nata y todo." },
+    { emoji: "🕯️", texto: "Vale por una cena a la luz de las velas cocinada por mí." },
+    { emoji: "💃", texto: "Vale por un baile en el salón con la música que tú elijas." },
+    { emoji: "🛁", texto: "Vale por un baño relajante con velas y buena música." },
+    { emoji: "🧽", texto: "Vale por librarte de fregar los platos durante un día entero." },
+    { emoji: "📸", texto: "Vale por una sesión de fotos juntos, con poses ridículas incluidas." },
+    { emoji: "✨", texto: "Vale por un paseo de la mano, sin prisa y sin móvil." },
+    { emoji: "📺", texto: "Vale por un día entero en el que decides tú qué vemos. Sin quejas." },
+    { emoji: "💌", texto: "Vale por una carta de amor escrita a mano." },
+    { emoji: "🍕", texto: "Vale por una noche de pizza y juegos de mesa." },
+    { emoji: "😴", texto: "Vale por una mañana durmiendo sin que nadie te despierte." },
+    { emoji: "🥰", texto: "Vale por 10 minutos de mimos sin mirar el móvil." },
+    { emoji: "☕", texto: "Vale por un café con tarta en tu cafetería favorita." },
+    { emoji: "🚗", texto: "Vale por una escapada improvisada, tú pones el destino." },
+    { emoji: "💖", texto: "Vale por un deseo (dentro de lo razonable 😉). Y por todo mi amor, todo el año." }
+  ];
+  // =======================================
+
+  var CLAVE = "calendario24-vales-abiertos";
+  var CLAVE_CODIGO = "calendario24-modo-libre";
+  var COLORES = ["rojo", "verde", "rosa", "blanco"];
+  var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+               "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  var TOTAL = 24;
+
+  var rejilla = document.getElementById("rejilla");
+  var modal = document.getElementById("modal");
+  var tarjeta = document.getElementById("tarjeta");
+  var aviso = document.getElementById("aviso");
+  var btnCodigo = document.getElementById("btnCodigo");
+  var formCodigo = document.getElementById("formCodigo");
+  var inputCodigo = document.getElementById("inputCodigo");
+  var reducir = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function leer(clave, defecto) {
+    try { var v = localStorage.getItem(clave); return v ? JSON.parse(v) : defecto; }
+    catch (e) { return defecto; }
+  }
+  function guardar(clave, valor) {
+    try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) {}
+  }
+
+  var abiertas = leer(CLAVE, []);
+  var modoLibre = leer(CLAVE_CODIGO, false);   // true si se ha introducido el código
+
+  // Crea los 24 regalos con su fecha (a las 00:00 de ese día) y su color
+  var PUERTAS = [];
+  (function () {
+    var i, f;
+    for (i = 0; i < TOTAL; i++) {
+      f = new Date(ANIO, MES_INICIO, DIA_INICIO + i, 0, 0, 0);   // pasa de diciembre a enero solo
+      PUERTAS.push({
+        indice: i, fecha: f, dia: f.getDate(), mes: f.getMonth(),
+        color: COLORES[i % COLORES.length]
+      });
+    }
+  })();
+
+  // Orden fijo "barajado" (siempre el mismo)
+  function ordenBarajado() {
+    var lista = PUERTAS.slice(), i, j, t, semilla = 24;
+    for (i = lista.length - 1; i > 0; i--) {
+      semilla = (semilla * 9301 + 49297) % 233280;
+      j = Math.floor(semilla / 233280 * (i + 1));
+      t = lista[i]; lista[i] = lista[j]; lista[j] = t;
+    }
+    return lista;
+  }
+
+  // Se abre desde las 00:00 de su día, o siempre si está activado el código
+  function puedeAbrirse(p) { return modoLibre || new Date() >= p.fecha; }
+
+  function esHoy(p) {
+    var h = new Date();
+    return h.getFullYear() === p.fecha.getFullYear() &&
+           h.getMonth() === p.mes && h.getDate() === p.dia;
+  }
+
+  function mesCorto(p) { return MESES[p.mes].slice(0, 3); }
+
+  var avisoTimer;
+  function mostrarAviso(texto) {
+    aviso.textContent = texto;
+    aviso.classList.add("visible");
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(function () { aviso.classList.remove("visible"); }, 3800);
+  }
+
+  function mostrarVale(p) {
+    var s = SORPRESAS[p.indice] || { emoji: "🎁", texto: "Vale por una sorpresa." };
+    tarjeta.className = "tarjeta " + p.color;
+    document.getElementById("modalNum").textContent = (p.indice + 1) + " de " + TOTAL;
+    document.getElementById("modalEmoji").textContent = s.emoji;
+    document.getElementById("modalTitulo").textContent = p.dia + " de " + MESES[p.mes];
+    document.getElementById("modalTexto").textContent = s.texto;
+    document.getElementById("modalPie").textContent =
+      (PARA ? "Para: " + PARA + " · " : "") + "Canjeable cuando quieras 💕";
+    modal.classList.add("visible");
+    document.getElementById("modalCerrar").focus();
+  }
+
+  // Confeti al abrir un regalo
+  function confeti(el) {
+    if (reducir || !el.animate) return;
+    var r = el.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height * 0.55;
+    var items = ["✨", "⭐", "❄️", "💖", "🎄", "💫"], i, s, a, d;
+    for (i = 0; i < 16; i++) {
+      s = document.createElement("span");
+      s.className = "confeti";
+      s.textContent = items[i % items.length];
+      s.style.left = cx + "px";
+      s.style.top = cy + "px";
+      document.body.appendChild(s);
+      a = Math.random() * Math.PI * 2;
+      d = 60 + Math.random() * 100;
+      s.animate([
+        { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+        { transform: "translate(calc(-50% + " + (Math.cos(a) * d) + "px), calc(-50% + " +
+                     (Math.sin(a) * d - 50) + "px)) scale(1.1) rotate(" + (Math.random() * 360) + "deg)",
+          opacity: 0 }
+      ], { duration: 900 + Math.random() * 600, easing: "cubic-bezier(.2,.7,.3,1)" })
+        .onfinish = (function (n) { return function () { n.remove(); }; })(s);
+    }
+  }
+
+  var elementos = [];   // { p, casilla, tapa }
+
+  function construir() {
+    rejilla.innerHTML = "";
+    elementos = [];
+    ordenBarajado().forEach(function (p) {
+      var s = SORPRESAS[p.indice] || { emoji: "🎁" };
+      var casilla = document.createElement("div");
+      casilla.className = "casilla " + p.color;
+      if (abiertas.indexOf(p.indice) !== -1) casilla.className += " abierta";
+
+      // Cuerpo del regalo
+      var cuerpo = document.createElement("div");
+      cuerpo.className = "cuerpo";
+      cuerpo.innerHTML =
+        '<span class="etiqueta">' + p.dia + '</span>' +
+        '<div class="contenido"><span class="emoji">' + s.emoji + '</span>' +
+        '<small>' + p.dia + ' ' + mesCorto(p) + '</small></div>';
+      cuerpo.addEventListener("click", function () {
+        if (casilla.classList.contains("abierta")) mostrarVale(p);
+      });
+
+      // Tapa con lazo (es lo que se pulsa)
+      var tapa = document.createElement("button");
+      tapa.type = "button";
+      tapa.className = "tapa";
+      tapa.innerHTML = '<span class="lazo"><i></i><i></i><b></b></span>';
+      tapa.setAttribute("aria-label", "Regalo del " + p.dia + " de " + MESES[p.mes]);
+      tapa.addEventListener("click", function () {
+        if (casilla.classList.contains("abierta")) { mostrarVale(p); return; }
+        if (!puedeAbrirse(p)) {
+          mostrarAviso("Todavía no 🎁 Este regalo se abre a las 00:00 del " +
+                       p.dia + " de " + MESES[p.mes] + ".");
+          casilla.classList.remove("tiembla");
+          void casilla.offsetWidth;
+          casilla.classList.add("tiembla");
+          return;
+        }
+        casilla.classList.add("abierta");
+        if (abiertas.indexOf(p.indice) === -1) { abiertas.push(p.indice); guardar(CLAVE, abiertas); }
+        confeti(cuerpo);
+        setTimeout(function () { mostrarVale(p); }, 1100);
+      });
+
+      casilla.appendChild(cuerpo);
+      casilla.appendChild(tapa);
+      rejilla.appendChild(casilla);
+      elementos.push({ p: p, casilla: casilla, tapa: tapa });
+    });
+    refrescar();
+  }
+
+  function dos(n) { return (n < 10 ? "0" : "") + n; }
+
+  // Actualiza bloqueos, botón del código y cuenta atrás (se llama cada segundo)
+  function refrescar() {
+    var ahora = new Date(), i, e, libre, proximo = null, texto, ms, d, h, m, s;
+
+    for (i = 0; i < elementos.length; i++) {
+      e = elementos[i];
+      libre = puedeAbrirse(e.p);
+      e.casilla.classList.toggle("bloqueada", !libre);
+      e.casilla.classList.toggle("hoy", esHoy(e.p));
+      e.tapa.setAttribute("aria-disabled", libre ? "false" : "true");
+    }
+
+    for (i = 0; i < PUERTAS.length; i++) {
+      if (PUERTAS[i].fecha > ahora) { proximo = PUERTAS[i]; break; }
+    }
+
+    if (modoLibre) {
+      texto = "🔓 Modo libre: abre los regalos que quieras";
+    } else if (!proximo) {
+      texto = "¡Ya están todos los regalos! 🎄";
+    } else {
+      ms = proximo.fecha - ahora;
+      s = Math.floor(ms / 1000);
+      d = Math.floor(s / 86400); s -= d * 86400;
+      h = Math.floor(s / 3600);  s -= h * 3600;
+      m = Math.floor(s / 60);    s -= m * 60;
+      texto = "Próximo regalo en " + (d > 0 ? d + " d " : "") + dos(h) + ":" + dos(m) + ":" + dos(s);
+    }
+    document.getElementById("cuenta").textContent = texto;
+
+    btnCodigo.textContent = modoLibre ? "🔓 Desactivar modo libre" : "🔑 Introducir código";
+  }
+
+  // ---------- Código secreto ----------
+  btnCodigo.addEventListener("click", function () {
+    if (modoLibre) {
+      modoLibre = false;
+      guardar(CLAVE_CODIGO, false);
+      refrescar();
+      mostrarAviso("Modo libre desactivado. Cada regalo se abre a las 00:00 de su día.");
+      return;
+    }
+    formCodigo.classList.toggle("visible");
+    if (formCodigo.classList.contains("visible")) inputCodigo.focus();
+  });
+
+  formCodigo.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var escrito = inputCodigo.value.trim().toLowerCase();
+    if (escrito === CODIGO.toLowerCase()) {
+      modoLibre = true;
+      guardar(CLAVE_CODIGO, true);
+      inputCodigo.value = "";
+      formCodigo.classList.remove("visible");
+      refrescar();
+      mostrarAviso("¡Código correcto! 🎉 Ya puedes abrir todos los regalos que quieras.");
+    } else {
+      mostrarAviso("Código incorrecto. Prueba otra vez 🙈");
+      inputCodigo.select();
+    }
+  });
+
+  // ---------- Cabecera ----------
+  (function () {
+    var a = PUERTAS[0], b = PUERTAS[PUERTAS.length - 1];
+    document.getElementById("rango").textContent =
+      "24 regalos, del " + a.dia + " de " + MESES[a.mes] + " al " + b.dia + " de " + MESES[b.mes] +
+      " · se abren a las 00:00";
+    document.getElementById("para").textContent = PARA ? "Para ti, " + PARA + " 💕" : "";
+  })();
+
+  document.getElementById("modalCerrar").addEventListener("click", function () {
+    modal.classList.remove("visible");
+  });
+  modal.addEventListener("click", function (e) {
+    if (e.target === modal) modal.classList.remove("visible");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") modal.classList.remove("visible");
+  });
+
+  // ---------- Luces de colores ----------
+  function crearLuces() {
+    var ul = document.getElementById("luces");
+    var n = Math.max(8, Math.floor(window.innerWidth / 36)), i;
+    ul.innerHTML = "";
+    for (i = 0; i < n; i++) ul.appendChild(document.createElement("li"));
+  }
+  crearLuces();
+  window.addEventListener("resize", crearLuces);
+
+  // ---------- Nieve ----------
+  (function () {
+    if (reducir) return;
+    var canvas = document.getElementById("nieve");
+    var ctx = canvas.getContext("2d");
+    var copos = [], i;
+    function ajustar() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    ajustar();
+    window.addEventListener("resize", ajustar);
+    for (i = 0; i < 90; i++) {
+      copos.push({
+        x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+        r: 1 + Math.random() * 3, v: .4 + Math.random() * 1.1, f: Math.random() * Math.PI * 2
+      });
+    }
+    function dibujar() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(255,255,255,.85)";
+      copos.forEach(function (c) {
+        c.y += c.v; c.f += .01; c.x += Math.sin(c.f) * .5;
+        if (c.y > canvas.height + 5) { c.y = -5; c.x = Math.random() * canvas.width; }
+        ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+      });
+      requestAnimationFrame(dibujar);
+    }
+    dibujar();
+  })();
+
+  construir();
+  setInterval(refrescar, 1000);   // desbloquea solo a las 00:00
+</script>
+</body>
+</html>
